@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Chippu" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FBF9F5</item>
+        <item name="android:navigationBarColor">#FBF9F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
