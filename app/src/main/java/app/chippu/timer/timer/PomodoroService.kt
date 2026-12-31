@@ -85,11 +85,8 @@ class PomodoroService : Service() {
             ACTION_START -> {
                 val mins = intent.getIntExtra(EXTRA_MINUTES, 25).coerceIn(1, 180)
                 val task = intent.getStringExtra(EXTRA_TASK).orEmpty().take(24)
-                endChimeEnabled = intent.getBooleanExtra(EXTRA_END_CHIME, true)
+                currentEndChime = intent.getBooleanExtra(EXTRA_END_CHIME, true)
                 startTimer(mins, task)
-            }
-            ACTION_SET_END_CHIME -> {
-                endChimeEnabled = intent.getBooleanExtra(EXTRA_END_CHIME, true)
             }
             ACTION_STOP -> abandonTimer()
             ACTION_ACK_ALARM -> acknowledgeAlarm()
