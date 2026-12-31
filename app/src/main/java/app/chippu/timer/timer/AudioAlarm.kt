@@ -26,11 +26,13 @@ class AudioAlarm(private val context: Context) {
         }
     }
 
-    fun start() {
+    fun start(playSound: Boolean = true) {
         if (running) return
         running = true
         vibratePulse()
-        handler.post(beepRunnable)
+        if (playSound) {
+            handler.post(beepRunnable)
+        }
     }
 
     fun stop() {

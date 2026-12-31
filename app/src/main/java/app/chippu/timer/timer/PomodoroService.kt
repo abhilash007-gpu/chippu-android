@@ -44,6 +44,7 @@ class PomodoroService : Service() {
     private var plannedMs: Long = 25L * 60_000L
     private var plannedMinutes: Int = 25
     private var currentTask: String = ""
+    private var endChimeEnabled: Boolean = true
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -84,7 +85,11 @@ class PomodoroService : Service() {
             ACTION_START -> {
                 val mins = intent.getIntExtra(EXTRA_MINUTES, 25).coerceIn(1, 180)
                 val task = intent.getStringExtra(EXTRA_TASK).orEmpty().take(24)
+                endChimeEnabled = intent.getBooleanExtra(EXTRA_END_CHIME, true)
                 startTimer(mins, task)
+            }
+            ACTION_SET_END_CHIME -> {
+                endChimeEnabled = intent.getBooleanExtra(EXTRA_END_CHIME, true)
             }
             ACTION_STOP -> abandonTimer()
             ACTION_ACK_ALARM -> acknowledgeAlarm()
@@ -136,7 +141,7 @@ class PomodoroService : Service() {
             progress = 1f,
             outcomeCompleted = true
         )
-        alarm.start()
+        alarm.start(playSound = currentEndChime)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIF_ID, buildNotification(0, done = true))
     }
@@ -228,7 +233,7 @@ class PomodoroService : Service() {
         }
 
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notif_chippu)
             .setContentTitle(title)
             .setContentText(if (done) "Tap to log your session" else "Pomodoro running")
             .setContentIntent(openIntent)
@@ -241,23 +246,33 @@ class PomodoroService : Service() {
         private const val CHANNEL_ID = "chippu_timer"
         private const val NOTIF_ID = 1001
 
-        const val ACTION_START = "app.chippu.timer.START"
+        private const val ACTION_START = "app.chippu.timer.START"
         const val ACTION_STOP = "app.chippu.timer.STOP"
         const val ACTION_ACK_ALARM = "app.chippu.timer.ACK_ALARM"
         const val ACTION_RESET = "app.chippu.timer.RESET"
         const val EXTRA_MINUTES = "minutes"
         const val EXTRA_TASK = "task"
+        const val EXTRA_END_CHIME = "end_chime"
+
+        @Volatile
+        private var currentEndChime: Boolean = true
 
         private val _state = MutableStateFlow(TimerSnapshot())
         val state: StateFlow<TimerSnapshot> = _state.asStateFlow()
 
-        fun start(context: Context, minutes: Int, task: String) {
+        fun start(context: Context, minutes: Int, task: String, endChime: Boolean = true) {
+            currentEndChime = endChime
             val intent = Intent(context, PomodoroService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_MINUTES, minutes)
                 putExtra(EXTRA_TASK, task)
+                putExtra(EXTRA_END_CHIME, endChime)
             }
             context.startForegroundService(intent)
+        }
+
+        fun setEndChime(enabled: Boolean) {
+            currentEndChime = enabled
         }
 
         fun stop(context: Context) {

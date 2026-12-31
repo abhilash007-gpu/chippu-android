@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.chippu.timer.data.MarkdownLogger
@@ -51,23 +51,39 @@ import kotlinx.coroutines.delay
 
 object ChippuColors {
     val Navy = Color(0xFF0C123D)
+    val BrownInk = Color(0xFF4C2D1D)
+    val BubbleBg = Color(0xFFFDF9ED)
+    val BubbleMuted = Color(0xFF6F5D50)
+    val Coral = Color(0xFFFF9476)
     val Flesh = Color(0xFFFFF98A)
     val PitBrown = Color(0xFF57301F)
+    val PitRim = Color(0xFF3D2317)
     val PitTan = Color(0xFFC38A42)
     val PitFlash = Color(0xFFD9A97A)
+    val MinCream = Color(0xFFFFF6DC)
     val White = Color(0xFFFFFFFF)
     val BgCream = Color(0xFFFBF9F5)
+
+    // Workspace palette matching Desktop workspace.css
+    val WsBg = Color(0xFFFBF6EE)
+    val WsSurface = Color(0xFFFFFDF9)
+    val WsSurfaceAlt = Color(0xFFF5EDE1)
+    val WsBorder = Color(0xFFE5D8C5)
+    val WsInk = Color(0xFF3C2416)
+    val WsMuted = Color(0xFF7E6858)
+    val WsAccent = Color(0xFF52301E)
+    val WsAccentSoft = Color(0xFFF3E4D1)
 }
 
-private val HardShadow = Shadow(
-    color = ChippuColors.Navy,
-    offset = Offset(2f, 2f),
+private val PitTextShadow = Shadow(
+    color = Color(0xFF261209),
+    offset = Offset(0f, 2f),
     blurRadius = 0f
 )
 
-private val SmallShadow = Shadow(
+private val HardNavyShadow = Shadow(
     color = ChippuColors.Navy,
-    offset = Offset(1.5f, 1.5f),
+    offset = Offset(2f, 2f),
     blurRadius = 0f
 )
 
@@ -75,20 +91,22 @@ private val SmallShadow = Shadow(
 fun PitTimer(
     snapshot: TimerSnapshot,
     minutesText: String,
-    taskText: String,
     onMinutesChange: (String) -> Unit,
-    onTaskChange: (String) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onAckAlarm: () -> Unit,
     onLog: () -> Unit,
     onSkip: () -> Unit,
+    scale: Float = 1f,
+    pitSize: Dp = (144f * scale).dp,
+    previewOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var flashOn by remember { mutableStateOf(false) }
+    val fontScale = scale.coerceIn(0.84f, 1.25f)
 
-    LaunchedEffect(snapshot.phase) {
-        if (snapshot.phase == TimerPhase.ALARM) {
+    LaunchedEffect(snapshot.phase, previewOnly) {
+        if (!previewOnly && snapshot.phase == TimerPhase.ALARM) {
             while (true) {
                 flashOn = !flashOn
                 delay(220L)
@@ -99,28 +117,29 @@ fun PitTimer(
     }
 
     Box(
-        modifier = modifier.size(144.dp),
+        modifier = modifier.size(pitSize),
         contentAlignment = Alignment.Center
     ) {
-        // Circular pit + clockwise elapsed wedge + alarm flash + navy rim
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val rimPx = 5.dp.toPx()
+            val rimPx = (4.8f * scale).dp.toPx()
             drawCircle(color = ChippuColors.PitBrown)
 
-            if (snapshot.phase == TimerPhase.ALARM) {
-                drawCircle(color = if (flashOn) ChippuColors.PitTan else ChippuColors.PitFlash)
-            } else if (snapshot.progress > 0f) {
-                val sweep = (snapshot.progress * 360f).coerceIn(0f, 360f)
-                drawArc(
-                    color = ChippuColors.PitTan,
-                    startAngle = -90f,
-                    sweepAngle = sweep,
-                    useCenter = true
-                )
+            if (!previewOnly) {
+                if (snapshot.phase == TimerPhase.ALARM) {
+                    drawCircle(color = if (flashOn) ChippuColors.PitTan else ChippuColors.PitFlash)
+                } else if (snapshot.progress > 0f) {
+                    val sweep = (snapshot.progress * 360f).coerceIn(0f, 360f)
+                    drawArc(
+                        color = ChippuColors.PitTan,
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = true
+                    )
+                }
             }
 
             drawCircle(
-                color = ChippuColors.Navy,
+                color = ChippuColors.PitRim,
                 radius = (size.minDimension - rimPx) / 2f,
                 style = Stroke(width = rimPx)
             )
@@ -128,17 +147,24 @@ fun PitTimer(
 
         Column(
             modifier = Modifier
-                .size(118.dp)
+                .size(pitSize * 0.84f)
                 .padding(horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            when (snapshot.phase) {
+            when (if (previewOnly) TimerPhase.SETUP else snapshot.phase) {
                 TimerPhase.SETUP -> {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
+                    if (previewOnly) {
+                        Text(
+                            text = minutesText.ifEmpty { "25" },
+                            color = ChippuColors.White,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = (31f * fontScale).sp,
+                            letterSpacing = (-0.5f).sp,
+                            style = TextStyle(shadow = PitTextShadow)
+                        )
+                    } else {
                         BasicTextField(
                             value = minutesText,
                             onValueChange = { raw ->
@@ -149,102 +175,90 @@ fun PitTimer(
                             cursorBrush = SolidColor(ChippuColors.Flesh),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next
+                                imeAction = ImeAction.Done
                             ),
-                            textStyle = TextStyle(
-                                color = ChippuColors.White,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 28.sp,
-                                textAlign = TextAlign.Center,
-                                letterSpacing = (-1).sp,
-                                shadow = HardShadow
-                            ),
-                            modifier = Modifier.width(54.dp)
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "MIN",
-                            color = ChippuColors.White,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                            style = TextStyle(shadow = SmallShadow)
-                        )
-                    }
-
-                    Spacer(Modifier.height(3.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .width(102.dp)
-                            .background(Color(0x470C123D))
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (taskText.isEmpty()) {
-                            Text(
-                                text = "(task)",
-                                color = Color(0xCCFFF98A),
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            )
-                        }
-                        BasicTextField(
-                            value = taskText,
-                            onValueChange = { onTaskChange(it.take(24)) },
-                            singleLine = true,
-                            cursorBrush = SolidColor(ChippuColors.Flesh),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { onStart() }),
                             textStyle = TextStyle(
                                 color = ChippuColors.White,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
+                                fontSize = (31f * fontScale).sp,
                                 textAlign = TextAlign.Center,
-                                shadow = SmallShadow
+                                letterSpacing = (-0.5f).sp,
+                                shadow = PitTextShadow
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.width((76f * scale).dp)
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .width(102.dp)
-                            .height(2.dp)
-                            .background(ChippuColors.Flesh)
+
+                    Text(
+                        text = "MIN",
+                        color = ChippuColors.MinCream,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = (11f * fontScale).sp,
+                        letterSpacing = 1.sp,
+                        style = TextStyle(shadow = PitTextShadow)
                     )
 
-                    Spacer(Modifier.height(6.dp))
-                    PixelButton(label = "↵ START", fill = ChippuColors.Flesh, onClick = onStart)
+                    Spacer(Modifier.height((5f * scale).dp))
+                    Box(
+                        modifier = Modifier
+                            .width((66f * scale).dp)
+                            .height(2.dp)
+                            .background(ChippuColors.Coral)
+                    )
+                    Spacer(Modifier.height((5f * scale).dp))
+
+                    val startModifier = if (previewOnly) {
+                        Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    } else {
+                        Modifier
+                            .clickable(onClick = onStart)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    }
+                    Text(
+                        text = "START",
+                        color = ChippuColors.Coral,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = (13.5f * fontScale).sp,
+                        letterSpacing = 0.8.sp,
+                        style = TextStyle(shadow = PitTextShadow),
+                        modifier = startModifier
+                    )
                 }
 
                 TimerPhase.TIMER -> {
-                    if (snapshot.task.isNotEmpty()) {
-                        Text(
-                            text = snapshot.task.uppercase(),
-                            color = ChippuColors.Flesh,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(shadow = SmallShadow)
-                        )
-                    }
                     Text(
                         text = MarkdownLogger.formatElapsed(snapshot.remainingSeconds),
                         color = ChippuColors.White,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 27.sp,
-                        letterSpacing = (-1).sp,
-                        style = TextStyle(shadow = HardShadow)
+                        fontSize = (26f * fontScale).sp,
+                        letterSpacing = (-0.5f).sp,
+                        style = TextStyle(shadow = PitTextShadow)
                     )
-                    Spacer(Modifier.height(4.dp))
-                    PixelButton(label = "STOP", fill = ChippuColors.White, onClick = onStop)
+                    Spacer(Modifier.height((5f * scale).dp))
+                    Box(
+                        modifier = Modifier
+                            .width((66f * scale).dp)
+                            .height(2.dp)
+                            .background(ChippuColors.Coral)
+                    )
+                    Spacer(Modifier.height((5f * scale).dp))
+                    Text(
+                        text = "STOP",
+                        color = ChippuColors.Coral,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = (11.5f * fontScale).sp,
+                        letterSpacing = 0.8.sp,
+                        style = TextStyle(shadow = PitTextShadow),
+                        modifier = Modifier
+                            .clickable(onClick = onStop)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
                 }
 
                 TimerPhase.ALARM -> {
@@ -253,19 +267,19 @@ fun PitTimer(
                         color = ChippuColors.White,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        style = TextStyle(shadow = HardShadow)
+                        fontSize = (18f * fontScale).sp,
+                        style = TextStyle(shadow = HardNavyShadow)
                     )
                     Text(
                         text = "00:00",
                         color = ChippuColors.White,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        style = TextStyle(shadow = SmallShadow)
+                        fontSize = (12f * fontScale).sp,
+                        style = TextStyle(shadow = PitTextShadow)
                     )
-                    Spacer(Modifier.height(5.dp))
-                    PixelButton(label = "OK", fill = ChippuColors.Flesh, onClick = onAckAlarm)
+                    Spacer(Modifier.height((5f * scale).dp))
+                    PixelButton(label = "↵ OK", fill = ChippuColors.Flesh, onClick = onAckAlarm)
                 }
 
                 TimerPhase.LOG -> {
@@ -274,28 +288,28 @@ fun PitTimer(
                         color = ChippuColors.White,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        style = TextStyle(shadow = SmallShadow)
+                        fontSize = (11.5f * fontScale).sp,
+                        style = TextStyle(shadow = PitTextShadow)
                     )
                     Text(
                         text = "${snapshot.plannedMinutes}m · ${MarkdownLogger.formatElapsed(snapshot.elapsedSeconds)}",
                         color = ChippuColors.Flesh,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        style = TextStyle(shadow = SmallShadow)
+                        fontSize = (9.5f * fontScale).sp,
+                        style = TextStyle(shadow = PitTextShadow)
                     )
                     Text(
                         text = snapshot.task.ifEmpty { "(no label)" },
                         color = ChippuColors.White,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
+                        fontSize = (9f * fontScale).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(shadow = SmallShadow)
+                        style = TextStyle(shadow = PitTextShadow)
                     )
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height((5f * scale).dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         PixelButton(label = "LOG", fill = ChippuColors.Flesh, onClick = onLog)
                         PixelButton(label = "SKIP", fill = ChippuColors.White, onClick = onSkip)

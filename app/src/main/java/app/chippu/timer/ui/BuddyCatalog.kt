@@ -11,6 +11,7 @@ data class BuddyItem(
 
 object BuddyCatalog {
     val all: List<BuddyItem> = listOf(
+        BuddyItem("octopus", "Octopus", R.drawable.buddy_octopus),
         BuddyItem("avocado", "Avocado", null),
         BuddyItem("bee", "Bee", R.drawable.buddy_bee),
         BuddyItem("burger", "Burger", R.drawable.buddy_burger),
@@ -27,7 +28,6 @@ object BuddyCatalog {
         BuddyItem("hamster", "Hamster", R.drawable.buddy_hamster),
         BuddyItem("koala", "Koala", R.drawable.buddy_koala),
         BuddyItem("lamb", "Lamb", R.drawable.buddy_lamb),
-        BuddyItem("octopus", "Octopus", R.drawable.buddy_octopus),
         BuddyItem("owl", "Owl", R.drawable.buddy_owl),
         BuddyItem("panda", "Panda", R.drawable.buddy_panda),
         BuddyItem("shiba", "Shiba", R.drawable.buddy_shiba),

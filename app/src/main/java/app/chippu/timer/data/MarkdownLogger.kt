@@ -10,9 +10,22 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+data class LogEntry(
+    val completed: Boolean,
+    val date: String,
+    val time: String,
+    val plannedMinutes: Int,
+    val elapsed: String,
+    val task: String,
+    val status: String
+)
+
 object MarkdownLogger {
     const val DEFAULT_FILENAME = "pomodoro-log.md"
     private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
+    private val LOG_LINE_REGEX = Regex(
+        """^- \[(x| )] (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) \u2014 (\d+) min planned, (\d{2}:\d{2}) elapsed (?:\u2014 "(.*?)" )?\u2014 (completed|abandoned)$"""
+    )
 
     fun formatElapsed(elapsedSeconds: Int): String {
         val safe = elapsedSeconds.coerceAtLeast(0)
@@ -88,6 +101,46 @@ object MarkdownLogger {
         file.name
     }
 
+    fun readEntries(context: Context, settings: ChippuSettings): List<LogEntry> = runCatching {
+        val rawText: String = when {
+            settings.logUri != null && settings.logMode == LogMode.FILE -> {
+                val uri = Uri.parse(settings.logUri)
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                    it.readText()
+                }.orEmpty()
+            }
+            settings.logUri != null && settings.logMode == LogMode.FOLDER -> {
+                val treeUri = Uri.parse(settings.logUri)
+                val docUri = findLogInTree(context.contentResolver, treeUri) ?: return@runCatching emptyList()
+                context.contentResolver.openInputStream(docUri)?.bufferedReader(Charsets.UTF_8)?.use {
+                    it.readText()
+                }.orEmpty()
+            }
+            else -> {
+                val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
+                val file = File(dir, DEFAULT_FILENAME)
+                if (!file.exists()) return@runCatching emptyList()
+                file.readText(Charsets.UTF_8)
+            }
+        }
+
+        rawText.lineSequence()
+            .mapNotNull { line ->
+                val match = LOG_LINE_REGEX.matchEntire(line.trimEnd()) ?: return@mapNotNull null
+                LogEntry(
+                    completed = match.groupValues[1] == "x",
+                    date = match.groupValues[2],
+                    time = match.groupValues[3],
+                    plannedMinutes = match.groupValues[4].toIntOrNull() ?: 25,
+                    elapsed = match.groupValues[5],
+                    task = match.groupValues[6],
+                    status = match.groupValues[7]
+                )
+            }
+            .toList()
+            .reversed()
+    }.getOrDefault(emptyList())
+
     private fun appendToDocumentUri(resolver: ContentResolver, docUri: Uri, line: String) {
         resolver.openOutputStream(docUri, "wa")?.use { out ->
             out.write(line.toByteArray(Charsets.UTF_8))
@@ -95,7 +148,7 @@ object MarkdownLogger {
         } ?: error("Unable to open selected log file for writing")
     }
 
-    private fun findOrCreateLogInTree(resolver: ContentResolver, treeUri: Uri): Uri {
+    private fun findLogInTree(resolver: ContentResolver, treeUri: Uri): Uri? {
         val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)
         val projection = arrayOf(
@@ -112,7 +165,12 @@ object MarkdownLogger {
                 }
             }
         }
+        return null
+    }
 
+    private fun findOrCreateLogInTree(resolver: ContentResolver, treeUri: Uri): Uri {
+        findLogInTree(resolver, treeUri)?.let { return it }
+        val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
         return DocumentsContract.createDocument(resolver, parentUri, "text/markdown", DEFAULT_FILENAME)
             ?: error("Could not create $DEFAULT_FILENAME in selected folder")
